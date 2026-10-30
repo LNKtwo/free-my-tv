@@ -108,6 +108,10 @@ for key in immich_api_key home_assistant_token; do
 done
 # Home Assistant: with an address and entities, Home Settings gets its Home Assistant row; without, no row at all.
 HA=false; [ -n "$(prop home_assistant_url '')" ] && [ -n "$(prop home_assistant_entities '')" ] && HA=true
+if [ -n "$(prop jellyfin_token '')" ]; then
+  echo "config.properties: jellyfin_token isn't built into the app (any app on the TV could read it there)." >&2
+  echo "Sign in again with python3 tools/jellyfin_login.py <server> <TV IP>: it goes to the TV and leaves this file." >&2
+fi
 
 rm -rf out && mkdir -p out/gen/io/freemytv out/classes
 cat > out/gen/io/freemytv/Config.java <<EOF
@@ -143,7 +147,6 @@ final class Config {
     static final boolean OPEN_IN_STREMIO = $STREMIO;
     static final boolean OPEN_IN_NUVIO = $NUVIO;
     static final String JELLYFIN_URL = "$(prop jellyfin_url '')";
-    static final String JELLYFIN_TOKEN = "$(prop jellyfin_token '')";
 }
 EOF
 
