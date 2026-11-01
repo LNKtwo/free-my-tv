@@ -111,11 +111,13 @@ final class WatchNext {
     }
 
     static boolean allowed(Context c) {
+        if (android.os.Build.VERSION.SDK_INT < 26) return true;
         return c.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED;
     }
 
     /** Everything to show, newest first (off the main thread: these are content provider queries). */
     static List<Item> load(Context c) {
+        if (android.os.Build.VERSION.SDK_INT < 26) return Collections.emptyList();   // Fire OS 6 has no Watch Next list
         Plex.Lists plex = Plex.lists(c);   // signed in to Plex, with or without the TV's lists
         if (!allowed(c) && plex.watching.isEmpty() && plex.watchlist.isEmpty()) return Collections.emptyList();
         List<Item> all = new ArrayList<>();
@@ -173,6 +175,7 @@ final class WatchNext {
      * lists, plus any publishing right now. As {package, name}, sorted by name, without Free My TV.
      */
     static List<String[]> sources(Context c) {
+        if (android.os.Build.VERSION.SDK_INT < 26) return new ArrayList<>();
         Set<String> pkgs = new HashSet<>();
         PackageManager pm = c.getPackageManager();
         try {

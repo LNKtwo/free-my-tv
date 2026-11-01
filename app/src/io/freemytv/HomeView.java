@@ -588,7 +588,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (connectivity != null && !networkRegistered) {
             try {
                 if (connectivity.getActiveNetwork() == null) setNetwork(0);
-                connectivity.registerDefaultNetworkCallback(networkCallback, handler);
+                if (Build.VERSION.SDK_INT >= 26) connectivity.registerDefaultNetworkCallback(networkCallback, handler);
+                else connectivity.registerDefaultNetworkCallback(networkCallback);
                 networkRegistered = true;
             } catch (RuntimeException ignored) {
             }
@@ -4602,7 +4603,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     /** Picks need a TMDB key: without one, "picks" shows the clock, like "nothing". */
     private boolean picksMode() {
-        return picksOn() && (topMode.equals(Prefs.TOP_PICKS) || topMode.equals(Prefs.TOP_BOTH) && tab != TAB_CONTINUE);
+        return picksOn() && (topMode.equals(Prefs.TOP_PICKS) || topMode.equals(Prefs.TOP_BOTH) && (OWN_CONTINUE || tab != TAB_CONTINUE));
     }
 
     /** The picks and Continue Watching, each in its own tab (without picks, Continue Watching alone). */
@@ -4653,7 +4654,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     }
 
     private boolean continueMode() {
-        return topMode.equals(Prefs.TOP_CONTINUE) || topMode.equals(Prefs.TOP_BOTH) && (tab == TAB_CONTINUE || !picksOn());
+        return !OWN_CONTINUE && (topMode.equals(Prefs.TOP_CONTINUE) || topMode.equals(Prefs.TOP_BOTH) && (tab == TAB_CONTINUE || !picksOn()));
     }
 
     /** What the top shows now (from reload, off the main thread) and, for Continue Watching, its list. */
