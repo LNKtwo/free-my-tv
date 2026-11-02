@@ -531,6 +531,7 @@ public class SettingsActivity extends Activity {
         }
 
         private boolean freeActive() {
+            if (android.os.Build.VERSION.SDK_INT < 26) return !HomeWatch.original(getContext());
             return HomeMode.FREE.equals(state.optString("mode")) && !state.optBoolean("homeReverted");
         }
 
@@ -2912,13 +2913,15 @@ public class SettingsActivity extends Activity {
                 // Free My TV again while a launcher they installed holds Home: the switch takes it back.
                 boolean already = wantFree ? freeActive() && !homeTaken
                         : HomeMode.ORIGINAL.equals(state.optString("mode", HomeMode.ORIGINAL));
+                // Fire OS 6: the choice is the HomeWatch marker file, nothing is switched off.
+                if (android.os.Build.VERSION.SDK_INT < 26) HomeWatch.setOriginal(c, !wantFree);
                 // Fire TV's switch needs no ADB (the key service and the state file, #539): never this dialog there.
                 if (!already && !busy() && !HomeMode.AMAZON && !debuggingOn(c)) {
                     // Both ways go through the TV's own debugging: with it off the switch can only fail.
                     switchOrAsk(wantFree ? HomeMode.FREE : HomeMode.ORIGINAL);
                     return;
                 }
-                if (!already && !busy()) {
+                if (!already && !busy() && android.os.Build.VERSION.SDK_INT >= 26) {
                     requestedAt = HomeMode.request(c, wantFree ? HomeMode.FREE : HomeMode.ORIGINAL);
                     pendingAt = SystemClock.uptimeMillis();
                     stalled = false;

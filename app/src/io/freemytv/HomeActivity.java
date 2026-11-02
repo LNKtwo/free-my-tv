@@ -68,6 +68,7 @@ public class HomeActivity extends Activity {
             liveWaits = HomeMode.FREE.equals(s.optString("mode")) && !s.optBoolean("homeReverted");
             if (liveWaits) startPowerOnLive();
         }
+        HomeWatch.stepAside(this, getIntent());
     }
 
     /**
@@ -206,7 +207,7 @@ public class HomeActivity extends Activity {
             hideSplash();
             AppLog.w("at power-on: Home came first, no Live TV");
         }
-        if (home == null) return;
+        if (home == null || HomeWatch.stepAside(this, intent)) return;
         if (wantsAllApps(intent)) {
             home.showAllApps();
             return;
