@@ -64,6 +64,7 @@ public class HomeActivity extends Activity {
                 home.postDelayed(powerOnLive, 10_000);
             }
         }
+        HomeWatch.stepAside(this, getIntent());
     }
 
     /**
@@ -129,7 +130,7 @@ public class HomeActivity extends Activity {
             liveWaits = liveDark = false;
             AppLog.w("at power-on: Home came first, no Live TV");
         }
-        if (home == null) return;
+        if (home == null || HomeWatch.stepAside(this, intent)) return;
         if (wantsAllApps(intent)) {
             home.showAllApps();
             return;
