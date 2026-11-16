@@ -283,7 +283,7 @@ final class Adb implements Closeable {
         return little;
     }
 
-    private static byte[] readFile(File f) throws IOException {
+    static byte[] readFile(File f) throws IOException {
         try (FileInputStream in = new FileInputStream(f)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buffer = new byte[4096];
