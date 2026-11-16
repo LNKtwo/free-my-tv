@@ -1332,7 +1332,8 @@ public class SettingsActivity extends Activity {
                             : full(pickScroll + i) == BLUETOOTH_ROW ? Capabilities.NEED_BLUETOOTH
                             : full(pickScroll + i) == POWER_ON_ROW ? Capabilities.NEED_LIVE_BUTTON
                             : full(pickScroll + i) == LIVE_BUTTON_ROW ? Capabilities.NEED_HDMI
-                            : full(pickScroll + i) == SAVER_ROW ? Capabilities.NEED_SCREENSAVER : null;
+                            : full(pickScroll + i) == SAVER_ROW ? Capabilities.NEED_SCREENSAVER
+                            : full(pickScroll + i) == WATCH_ROW ? Capabilities.NEED_WATCH_NEXT : null;
                 case POWER: {
                     int id = powerRows()[i];
                     return id == P_WHERE ? Capabilities.NEED_OVERLAY : null;
