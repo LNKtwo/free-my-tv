@@ -12,8 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Picks from your own Jellyfin server (config.properties "jellyfin_url"; tools/jellyfin_login.py signs in and sends the
- * token to the TV's Secrets, never into the APK, which any app on the TV can read): what you're in the middle of, then what's new in your library. "Watch" opens the title's
+ * Picks from your own Jellyfin server (config.properties "jellyfin_url"; Home Settings > Jellyfin signs in from a phone,
+ * or tools/jellyfin_login.py from a computer, and the token goes to the TV's Secrets, never into the APK, which any app
+ * on the TV can read): what you're in the middle of, then what's new in your library. "Watch" opens the title's
  * page in the Jellyfin app. The server is on your network, so these need neither a TMDB key nor TMDB itself.
  */
 final class Jellyfin {
@@ -33,6 +34,59 @@ final class Jellyfin {
             tokenAt = now;
         }
         return token;
+    }
+
+    /** A build with a server: only then does Home Settings have a Jellyfin row. */
+    static boolean configured() {
+        return !SERVER.isEmpty();
+    }
+
+    static boolean signedIn(Context c) {
+        return !token(c).isEmpty();
+    }
+
+    /**
+     * Off the UI thread: signs in as `user` and keeps only the token (as tools/jellyfin_login.py does; the password goes
+     * to the server and nowhere else). A user's token, since an API key from the dashboard has no Continue Watching.
+     * Null when it's saved, else why not.
+     */
+    static String signIn(Context c, String user, String password) {
+        if (user.trim().isEmpty()) return Ui.tr("Type your Jellyfin user name.");
+        try {
+            JSONObject body = new JSONObject().put("Username", user.trim()).put("Pw", password);
+            HttpURLConnection h = (HttpURLConnection) new URL(SERVER + "/Users/AuthenticateByName").openConnection();
+            h.setConnectTimeout(5000);
+            h.setReadTimeout(10_000);
+            h.setInstanceFollowRedirects(false);   // the password must not follow a redirect either
+            h.setDoOutput(true);
+            h.setRequestProperty("Content-Type", "application/json");
+            h.setRequestProperty("Accept", "application/json");
+            // The same DeviceId as the tool's: Jellyfin then replaces the old token instead of adding one.
+            h.setRequestProperty("Authorization", "MediaBrowser Client=\"Free My TV\", Device=\"TV\", DeviceId=\"freemytv\", Version=\"1.0\"");
+            try {
+                try (java.io.OutputStream out = h.getOutputStream()) {
+                    out.write(body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                }
+                int code = h.getResponseCode();
+                if (code == 401) return Ui.tr("Jellyfin refused this user name or password.");
+                if (code != 200) return Ui.trf("Couldn't reach Jellyfin: {error}", "error", "HTTP " + code);
+                String token = new JSONObject(Recs.read(h.getInputStream())).optString("AccessToken");
+                if (token.isEmpty() || !Secrets.put(c, Secrets.JELLYFIN_TOKEN, token)) {
+                    return Ui.trf("Couldn't reach Jellyfin: {error}", "error", "no token");
+                }
+            } finally {
+                h.disconnect();
+            }
+        } catch (IOException | org.json.JSONException | RuntimeException e) {
+            return Ui.trf("Couldn't reach Jellyfin: {error}", "error", e.getClass().getSimpleName());   // never the password
+        }
+        tokenAt = -TOKEN_EVERY;   // read it again now
+        return null;
+    }
+
+    static void signOut(Context c) {
+        Secrets.remove(c, Secrets.JELLYFIN_TOKEN);
+        tokenAt = -TOKEN_EVERY;
     }
 
     static boolean on(Context c) {
@@ -100,7 +154,7 @@ final class Jellyfin {
         c.setRequestProperty("Authorization", "MediaBrowser Token=\"" + token + "\"");
         try {
             int code = c.getResponseCode();
-            if (code == 401) throw new IOException("Jellyfin rejected the token (run tools/jellyfin_login.py again)");
+            if (code == 401) throw new IOException("Jellyfin rejected the token (sign in again: Home Settings > Jellyfin)");
             if (code != 200) throw new IOException("Jellyfin returned HTTP " + code);
             return Recs.read(c.getInputStream());
         } finally {

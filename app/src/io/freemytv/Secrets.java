@@ -45,6 +45,25 @@ public class Secrets extends ContentProvider {
         }
     }
 
+    /** Saved by the app itself (Home Settings > Jellyfin signs in from a phone): the same file and checks as adb's send. */
+    static boolean put(Context c, String name, String value) {
+        File done = file(c, name), dir = done.getParentFile(), part = new File(dir, "." + name);
+        if (!dir.isDirectory() && !dir.mkdirs()) return false;
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(part)) {
+            out.write(value.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            part.delete();
+            return false;
+        }
+        if (whole(part) && part.renameTo(done)) return true;
+        part.delete();
+        return false;
+    }
+
+    static void remove(Context c, String name) {
+        file(c, name).delete();
+    }
+
     /** A whole small file (java.nio.file is Android 8+). */
     private static String read(File f) throws IOException {
         try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {

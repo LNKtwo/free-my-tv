@@ -26,7 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * The page a phone opens from the QR code in Home Settings > TMDB key or Watchmode key, to send the key instead of typing it with the
+ * The page a phone opens from the QR code in Home Settings > TMDB key, Watchmode key or Jellyfin (a user name and password
+ * there, which the TV signs in with and forgets), to send the key instead of typing it with the
  * remote: http://<the TV's address on the home network>:<a port the system picks>/<a one-time random token>. It takes
  * one key (one POST), has the TV check it with its service, answers with the result and stops; after 5 minutes it stops
  * anyway. Plain HTTP, since a phone can't check a certificate for a LAN address; it listens only on that address. The
@@ -37,12 +38,14 @@ final class KeyPage {
     interface Listener {
         /** A phone sent a key: the TV checks it now. */
         void checking();
-        /** Checks the key and saves it: null when it's saved, else why not (the phone shows it too). */
-        String accept(String key, boolean watchmode);
+        /** Checks the key (for JELLYFIN, signs in as `key` with `password`) and saves it: null when it's saved, else why not (the phone shows it too). */
+        String accept(int kind, String key, String password);
         /** The page stopped: after the key, after 5 minutes (expired) or close(). Called once. */
         void closed(KeyPage page, boolean expired);
     }
 
+    /** Which page: the TMDB key, the Watchmode key, or a Jellyfin sign-in. */
+    static final int TMDB = 0, WATCHMODE = 1, JELLYFIN = 2;
     static final long OPEN_FOR = 5 * 60_000L;
     private static final int MAX_HEAD = 8192, MAX_BODY = 4096, MAX_REQUESTS = 100, MAX_ANSWERING = 4;
     /** A whole request (head and body), not each read: a client trickling bytes can't keep a thread for long. */
@@ -52,14 +55,14 @@ final class KeyPage {
     private final ServerSocket server;
     private final String path;
     private final Listener listener;
-    private final boolean watchmode;   // the Watchmode key's page, else TMDB's
+    private final int kind;
     private final AtomicBoolean taken = new AtomicBoolean();      // a key came: the one this page takes
     private final AtomicInteger answering = new AtomicInteger();   // connections being answered
     private volatile boolean closed;
 
-    KeyPage(InetAddress lan, boolean watchmode, Listener listener) throws IOException {
+    KeyPage(InetAddress lan, int kind, Listener listener) throws IOException {
         this.listener = listener;
-        this.watchmode = watchmode;
+        this.kind = kind;
         byte[] random = new byte[12];
         new SecureRandom().nextBytes(random);
         path = "/" + android.util.Base64.encodeToString(random, android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
@@ -197,7 +200,9 @@ final class KeyPage {
             return false;
         }
         listener.checking();
-        String why = listener.accept(field(new String(body, StandardCharsets.US_ASCII), "key"), watchmode);
+        String form = new String(body, StandardCharsets.US_ASCII);
+        String why = kind == JELLYFIN ? listener.accept(kind, field(form, "user"), field(form, "password"))
+                : listener.accept(kind, field(form, "key"), "");
         respond(out, "200 OK", "text/html; charset=utf-8", result(why));
         return true;
     }
@@ -258,7 +263,20 @@ final class KeyPage {
     /** How to get a key, then the field to paste it in. */
     private byte[] form() {
         StringBuilder b = top();
-        if (watchmode) {
+        if (kind == JELLYFIN) {
+            b.append("<p>").append(esc(Ui.tr("Signing in brings your Jellyfin titles: what you're in the middle of, and what's new in your library.")))
+                    .append("</p><p>").append(esc(Ui.tr("Your Jellyfin user name and password:"))).append("</p>")
+                    .append("<form method=post action=\"").append(path).append("\">")
+                    .append("<input name=user aria-label=\"").append(esc(Ui.tr("User name"))).append("\" placeholder=\"")
+                    .append(esc(Ui.tr("User name"))).append("\" required autocomplete=username autocapitalize=off autocorrect=off spellcheck=false>")
+                    .append("<input name=password type=password aria-label=\"").append(esc(Ui.tr("Password"))).append("\" placeholder=\"")
+                    .append(esc(Ui.tr("Password"))).append("\" autocomplete=current-password>")
+                    .append("<button>").append(esc(Ui.tr("Sign in on the TV"))).append("</button></form><p class=s>")
+                    .append(esc(Ui.tr("The TV signs in to your server and keeps only Jellyfin's token, not the password. This page works once, for 5 minutes.")))
+                    .append("</p>");
+            return bottom(b);
+        }
+        if (kind == WATCHMODE) {
             b.append("<p>").append(esc(Ui.tr("The key makes a pick open the title's page in its app, where the app allows it.")))
                     .append("</p><p>").append(esc(Ui.tr("Free, and it takes two minutes:"))).append("</p><ol><li>")
                     .append(esc(Ui.tr("Create an account at api.watchmode.com."))).append("</li><li>")
@@ -303,11 +321,13 @@ final class KeyPage {
                 .append("body{margin:0 auto;max-width:34em;padding:24px;font:17px/1.5 system-ui,-apple-system,sans-serif;")
                 .append("background:#1c1c1e;color:#f5f5f7}h1{font-size:24px}li{margin:.3em 0}a{color:#9fd3ff}")
                 .append("textarea{box-sizing:border-box;width:100%;font:15px monospace;padding:10px;border-radius:10px;border:0}")
+                .append("input{display:block;box-sizing:border-box;width:100%;margin:10px 0;font:17px system-ui,sans-serif;padding:12px;border-radius:10px;border:0}")
                 .append("button,.b{display:block;box-sizing:border-box;width:100%;margin:14px 0;padding:14px;border:0;")
                 .append("border-radius:12px;background:#f5f5f7;color:#1c1c1e;font:600 17px system-ui,sans-serif;text-align:center;")
                 .append("text-decoration:none}.b{background:#3a3a3c;color:#f5f5f7}.s{color:#98989d;font-size:15px}")
                 .append(".ok{color:#7ee08a;font-size:20px}.no{color:#ffc266;font-size:20px}</style>")
-                .append("<h1>").append(esc(watchmode ? Ui.tr("Watchmode key") : Ui.tr("TMDB key"))).append(" · Free My TV</h1>");
+                .append("<h1>").append(esc(kind == JELLYFIN ? "Jellyfin" : kind == WATCHMODE ? Ui.tr("Watchmode key") : Ui.tr("TMDB key")))
+                .append(" · Free My TV</h1>");
     }
 
     private static byte[] bottom(StringBuilder b) {
