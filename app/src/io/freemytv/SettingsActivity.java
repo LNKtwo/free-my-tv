@@ -1184,7 +1184,8 @@ public class SettingsActivity extends Activity {
                             : pickScroll + i == HOME_ROW ? Capabilities.NEED_HOME_ASSISTANT
                             : pickScroll + i == POWER_ON_ROW ? Capabilities.NEED_LIVE_TV
                             : pickScroll + i == LIVE_BUTTON_ROW ? Capabilities.NEED_HDMI
-                            : pickScroll + i == SAVER_ROW ? Capabilities.NEED_SCREENSAVER : null;
+                            : pickScroll + i == SAVER_ROW ? Capabilities.NEED_SCREENSAVER
+                            : pickScroll + i == WATCH_ROW ? Capabilities.NEED_WATCH_NEXT : null;
                 case POWER: {
                     int id = powerRows()[i];
                     return id == P_WHERE ? Capabilities.NEED_OVERLAY : null;

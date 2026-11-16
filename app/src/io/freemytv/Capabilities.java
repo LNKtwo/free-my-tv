@@ -24,7 +24,7 @@ final class Capabilities {
     static final String NEED_ADB = "adb", NEED_REMOTE_BUTTONS = "remote-buttons", NEED_OVERLAY = OVERLAY,
             NEED_LIVE_TV = "live-tv", NEED_LISTENER = LISTENER, NEED_SWITCH = "switch",
             NEED_HOME_ASSISTANT = "home-assistant", NEED_APP_STORE = "app-store", NEED_SCREENSAVER = "screensaver",
-            NEED_INPUTS = "inputs", NEED_HDMI = "hdmi";
+            NEED_INPUTS = "inputs", NEED_HDMI = "hdmi", NEED_WATCH_NEXT = "watch-next";
 
     /** null where this TV has what `need` names; else why not, and what would change it, for the person to read. */
     static String missing(Context c, String need) {
@@ -49,6 +49,9 @@ final class Capabilities {
             case NEED_HDMI:   // Home Settings > Live TV button: a port for the button to open instead of Live TV
                 for (HomeApps.Item it : HomeApps.allInputs(c)) if (it.kind == HomeApps.INPUT) return null;
                 return Ui.tr("No inputs");
+            case NEED_WATCH_NEXT:   // Android 8's list; on Fire OS 6 the Continue Watching tab is Jellyfin's (HomeView)
+                return android.os.Build.VERSION.SDK_INT >= 26 ? null
+                        : Ui.tr("Before Android 8 no app shares what you watch: Continue Watching shows your Jellyfin titles.");
             case NEED_APP_STORE:
                 return HomeApps.storePackage(c) != null ? null : Ui.tr("This TV has no supported app store to open.");
             case NEED_SCREENSAVER:
