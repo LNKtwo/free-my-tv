@@ -921,7 +921,7 @@ final class HomeMode {
                 owners = new HashSet<>();
             }
             // By name, for adb logcat: the message only says whether it was the setup app or the home screen (#411).
-            if (!owners.isEmpty()) AppLog.w("Wi-Fi networks saved by " + String.join(", ", sorted(owners)));
+            if (!owners.isEmpty()) AppLog.w("Wi-Fi networks saved by " + android.text.TextUtils.join(", ", sorted(owners)));
             boolean setupHome = setupIsHome(adb);
             if (setupHome && owners.contains(GOOGLE_SETUP)) {
                 throw new IOException(Ui.tr("the TV's first setup saved the Wi-Fi, and turning it off would erase those networks. "
