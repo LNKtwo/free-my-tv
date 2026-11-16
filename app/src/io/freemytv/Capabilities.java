@@ -71,6 +71,8 @@ final class Capabilities {
      * the state file changes, as the settings ask on every frame.
      */
     static synchronized boolean adb(Context c) {
+        // Fire OS 6 has no Free My TV mode (Amazon keeps Home): the TV's ADB is ours while Free My TV is the home choice.
+        if (RemoteKeys.FIRE_TV) return !HomeWatch.original(c);
         File f = new File(c.getFilesDir(), "home-state.json");
         long stamp = f.lastModified() * 31 + f.length();
         if (stamp != stateStamp) {
