@@ -15,7 +15,43 @@ Open source. Built with Claude Code. One button to undo.
 
 </div>
 
-> **Personal fork** of [simbasjungles/free-my-tv](https://github.com/simbasjungles/free-my-tv) (MIT). Adds on top of upstream: **Continue Watching thumbnails** — remote https pictures under strict safety rules (upstream issue [#174](https://github.com/simbasjungles/free-my-tv/issues/174)) — and **Jellyfin picks** from your own server, based on [#256](https://github.com/simbasjungles/free-my-tv/pull/256) (branch by e965), with its token kept out of the APK (`tools/jellyfin_login.py`) — and a **Continue Watching tab** next to the picks (*Home Settings* → *Top of the screen* → *Picks and Continue Watching*). Not affiliated with upstream.
+> **Personal fork** of [simbasjungles/free-my-tv](https://github.com/simbasjungles/free-my-tv) (MIT), not affiliated with upstream. Everything below this box is upstream's README, plus the Jellyfin lines.
+
+## This fork
+
+Based on upstream **Free My TV 1.5** ([v1.5.0](https://github.com/simbasjungles/free-my-tv/releases/tag/v1.5.0), 12 November 2026), with these differences:
+
+| | Upstream | This fork |
+|---|---|---|
+| **Jellyfin** | Opens the Jellyfin app from the shelf | **Picks from your own Jellyfin server**: what you're in the middle of and what's new in your library, opened on the title's page in the Jellyfin app. Based on [#256](https://github.com/simbasjungles/free-my-tv/pull/256) (by e965) |
+| **Jellyfin sign-in** | – | *Home Settings* → *Jellyfin*: scan the QR code and sign in on your phone, as with the TMDB key. The TV keeps only Jellyfin's token (in its private files, never in the APK), not the password. `tools/jellyfin_login.py` still works from a computer |
+| **Top of the screen** | Picks, Continue Watching or nothing | Also **Picks and Continue Watching**: the picks' tabs with a Continue Watching tab beside them |
+| **Fire TV Stick (Fire OS 6)** | Needs Android 8 or newer | Branch [`fire-os6-1.5`](../../tree/fire-os6-1.5) runs on Android 7.1 (Fire TV Stick 4K, AFTMM). See below |
+
+Upstream has since added what this fork carried before 1.5 (Continue Watching pictures over https, [#174](https://github.com/simbasjungles/free-my-tv/issues/174)/[#506](https://github.com/simbasjungles/free-my-tv/pull/506), and the `send_key.py` fixes), so the fork uses upstream's versions of those.
+
+### Branches
+
+| Branch | For |
+|---|---|
+| `main` (= `sync-1.5`) | Google TV and Android TV 8+ (tested on a Sony BRAVIA VH22, Android 12) |
+| [`fire-os6-1.5`](../../tree/fire-os6-1.5) | Fire TV Stick on Fire OS 6: everything in `main`, plus the Fire OS 6 port |
+| `main-alt-2026-11-02` | The fork's `main` before it moved to 1.5 (based on upstream of 29 October) |
+
+### Fire OS 6 port (`fire-os6-1.5`)
+
+- Builds for Android 7.1 (minSdk 25), with fallbacks where 1.5 uses newer calls.
+- Amazon keeps the Home button, so `tools/fire/homekey.sh` (run from adb's shell) brings Free My TV up when Amazon's home screen starts. *Home screen* → *Original* leaves Amazon's up.
+- Fire OS 6 has no Watch Next list: the Continue Watching tab shows your unfinished Jellyfin titles, and *Continue Watching apps* reads *Unavailable*.
+- The remote's Live TV button opens Smart IPTV when it's installed.
+- **Remote Buttons** for the third Alexa Voice Remote (Prime Video, Netflix, Disney+, Amazon Music, Live TV) and the **Sleep Timer**: in the settings, but not working yet, as the app can't reach the stick's own ADB so far.
+
+### Updates
+
+- **16 November 2026:** moved to upstream 1.5; Jellyfin sign-in from a phone; Fire OS 6 port on 1.5, with the Remote Buttons and Sleep Timer rows (not working yet).
+- **2 November 2026:** Fire OS 6 port; Live TV opens Smart IPTV on the stick.
+- **30 October 2026:** Jellyfin token out of the APK; Continue Watching tab next to the picks; Continue Watching pictures over https.
+- **24 October 2026:** Jellyfin picks (from #256).
 
 
 ## What you get
