@@ -113,6 +113,12 @@ final class Prefs {
     static final int KEY_ONN_YOUTUBE = KeyEvent.KEYCODE_BUTTON_3, KEY_ONN_NETFLIX = KeyEvent.KEYCODE_BUTTON_4,
             KEY_ONN_DISNEY = KeyEvent.KEYCODE_BUTTON_9, KEY_ONN_PARAMOUNT = KeyEvent.KEYCODE_BUTTON_10,
             KEY_ONN_FREE_TV = 297;
+    /**
+     * The Fire TV remote's app buttons (RemoteKeys.FIRE_TV), as Fire OS 6 reports them: KEYCODE_APP_1 to _4 and
+     * LIVE_TV are Amazon's numbers (scan codes 744 to 747 and 362), not Android's.
+     */
+    static final int KEY_FIRE_NETFLIX = 288, KEY_FIRE_PRIME = 289, KEY_FIRE_DISNEY = 290, KEY_FIRE_MUSIC = 294,
+            KEY_FIRE_LIVE = 295;
     /** A button's value that opens this home screen's All Apps. */
     static final String ALL_APPS = HomeMode.PKG + "#all";
     /**
@@ -130,6 +136,8 @@ final class Prefs {
             ? new int[] {KEY_GOOGLE_YOUTUBE, KEY_GOOGLE_NETFLIX, KEY_GOOGLE_CUSTOM}
             : RemoteKeys.ONN ? new int[] {KEY_ONN_YOUTUBE, KEY_ONN_NETFLIX, KEY_ONN_DISNEY, KEY_ONN_PARAMOUNT,
                     KEY_ONN_FREE_TV}
+            : RemoteKeys.FIRE_TV ? new int[] {KEY_FIRE_PRIME, KEY_FIRE_NETFLIX, KEY_FIRE_DISNEY, KEY_FIRE_MUSIC,
+                    KEY_FIRE_LIVE}
             : RemoteKeys.JVC_SKYWORTH ? new int[] {KEY_JVC_SHORTCUT, KEY_JVC_SETTINGS}
             : RemoteKeys.PHILIPS_GTV ? new int[] {KEY_PHILIPS_SETTINGS, KEY_PHILIPS_APPS, KEY_PHILIPS_GUIDE, KEY_PHILIPS_NETFLIX,
                     KEY_PHILIPS_YOUTUBE, KEY_PHILIPS_PRIME}

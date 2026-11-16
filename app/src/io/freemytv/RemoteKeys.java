@@ -62,6 +62,12 @@ final class RemoteKeys {
      * keyboard's BUTTON_3 to _10 go on as before.
      */
     static final boolean ONN = is("onn");
+    /**
+     * Fire TV Stick on Fire OS 6 (AFTMM tested) with the third Alexa Voice Remote: Amazon's own key codes for its app
+     * buttons (Prefs.KEY_FIRE_*), which Amazon's KeyPressReceiver (OZ-DCS) opens after the filter. Only Fire OS 6: later
+     * Fire OS is Android 9+, where those numbers are other keys.
+     */
+    static final boolean FIRE_TV = HomeMode.AMAZON && Build.VERSION.SDK_INT < 26;
     private static final int ONN_REMOTE_VENDOR = 0x0957, ONN_REMOTE_PRODUCT = 0x0031;
     static final boolean JVC_SKYWORTH = SkyworthRemote.supported(Build.MANUFACTURER, Build.BRAND,
             Build.MODEL, Build.VERSION.SDK_INT);
@@ -108,7 +114,7 @@ final class RemoteKeys {
 
     static boolean supported() {
         return TCL || STEM_NETFLIX || KTC || SONY || XIAOMI || XIAOMI_AFKR0 || HISENSE || CHROMECAST_SABRINA
-                || GOOGLE_STREAMER || ONN || JVC_SKYWORTH || PHILIPS_GTV;
+                || GOOGLE_STREAMER || ONN || JVC_SKYWORTH || PHILIPS_GTV || FIRE_TV;
     }
 
     /**

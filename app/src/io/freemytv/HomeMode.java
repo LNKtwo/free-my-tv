@@ -743,9 +743,10 @@ final class HomeMode {
     }
 
     static void ensureRemoteServiceNow(Context app) {
-        if (!RemoteKeys.supported() || !FREE.equals(state(app).optString("mode"))) return;
+        // On Fire OS 6 it also runs after Original is picked there, to take the service back out.
+        if (!RemoteKeys.supported() || !RemoteKeys.FIRE_TV && !Capabilities.adb(app)) return;
         try (Adb adb = Adb.connect(app, 10_000, null)) {
-            remoteService(app, adb, RemoteKeys.serviceWanted());
+            remoteService(app, adb, RemoteKeys.serviceWanted() && Capabilities.adb(app));
         } catch (IOException e) {
             AppLog.w("remote buttons service: " + e.getMessage());
         }
