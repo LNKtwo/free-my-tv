@@ -19,22 +19,22 @@ Open source. Built with Claude Code. One button to undo.
 
 ## This fork
 
-Based on upstream **Free My TV 1.5** ([v1.5.0](https://github.com/simbasjungles/free-my-tv/releases/tag/v1.5.0), 12 November 2026), with these differences:
+Based on upstream **Free My TV 2.0** ([v2.0.0](https://github.com/simbasjungles/free-my-tv/releases/tag/v2.0.0), 1 December 2026), with these differences:
 
 | | Upstream | This fork |
 |---|---|---|
 | **Jellyfin** | Opens the Jellyfin app from the shelf | **Picks from your own Jellyfin server**: what you're in the middle of and what's new in your library, opened on the title's page in the Jellyfin app. Based on [#256](https://github.com/simbasjungles/free-my-tv/pull/256) (by e965) |
 | **Jellyfin sign-in** | – | *Home Settings* → *Jellyfin*: scan the QR code and sign in on your phone, as with the TMDB key. The TV keeps only Jellyfin's token (in its private files, never in the APK), not the password. `tools/jellyfin_login.py` still works from a computer |
 | **Top of the screen** | Picks, Continue Watching or nothing | Also **Picks and Continue Watching**: the picks' tabs with a Continue Watching tab beside them |
-| **Fire TV Stick (Fire OS 6)** | Needs Android 8 or newer | Branch [`fire-os6-1.5`](../../tree/fire-os6-1.5) runs on Android 7.1 (Fire TV Stick 4K, AFTMM). See below |
+| **Fire TV Stick (Fire OS 6)** | Needs Android 8 or newer | Branch [`fire-os6-1.5`](../../tree/fire-os6-1.5) runs on Android 7.1 (Fire TV Stick 4K, AFTMM); still on upstream 1.5. See below |
 
-Upstream has since added what this fork carried before 1.5 (Continue Watching pictures over https, [#174](https://github.com/simbasjungles/free-my-tv/issues/174)/[#506](https://github.com/simbasjungles/free-my-tv/pull/506), and the `send_key.py` fixes), so the fork uses upstream's versions of those.
+Upstream has since added what this fork carried before 1.5 (Continue Watching pictures over https, [#174](https://github.com/simbasjungles/free-my-tv/issues/174)/[#506](https://github.com/simbasjungles/free-my-tv/pull/506), and the `send_key.py` fixes), and 2.0 brought Plex and Trakt sign-in, Photos, the settings export/import: the fork merges each upstream release and keeps only the Jellyfin lines on top.
 
 ### Branches
 
 | Branch | For |
 |---|---|
-| `main` (= `sync-1.5`) | Google TV and Android TV 8+ (tested on a Sony BRAVIA VH22, Android 12) |
+| `main` (on upstream 2.0 since 1 December) | Google TV and Android TV 8+ (tested on a Sony BRAVIA VH22, Android 12) |
 | [`fire-os6-1.5`](../../tree/fire-os6-1.5) | Fire TV Stick on Fire OS 6: everything in `main`, plus the Fire OS 6 port |
 | `main-alt-2026-11-02` | The fork's `main` before it moved to 1.5 (based on upstream of 29 October) |
 
@@ -48,6 +48,7 @@ Upstream has since added what this fork carried before 1.5 (Continue Watching pi
 
 ### Updates
 
+- **7 December 2026:** merged upstream 2.0.0 (released 1 December) (Round 25); the fork's `versionCode` (now 8) stays above upstream's, and the Jellyfin rows/lines carry over unchanged.
 - **16 November 2026:** moved to upstream 1.5; Jellyfin sign-in from a phone; Fire OS 6 port on 1.5, with the Remote Buttons and Sleep Timer rows (not working yet).
 - **2 November 2026:** Fire OS 6 port; Live TV opens Smart IPTV on the stick.
 - **30 October 2026:** Jellyfin token out of the APK; Continue Watching tab next to the picks; Continue Watching pictures over https.
