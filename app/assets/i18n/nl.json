@@ -483,5 +483,7 @@
  "{time} left": "nog {time}",
  "{url}, code {code}": "{url}, code {code}",
  "{version} is out: build it again": "{version} is uit: bouw hem opnieuw",
- "← → to move · OK to drop · Back to cancel": "← → verplaatsen · OK neerzetten · Terug annuleren"
+ "← → to move · OK to drop · Back to cancel": "← → verplaatsen · OK neerzetten · Terug annuleren",
+ "Coming Soon": "Binnenkort",
+ "Suggestions": "Suggesties"
 }

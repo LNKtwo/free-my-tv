@@ -125,9 +125,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private static final int L_INK = 0xFF1D1D1F, L_DIM = 0xFF6E6E73, L_FAINT = 0xFF8E8E93;
     private static String[] tabs;
     private static int tabsGeneration = -1;
-    private static final String[] TAB_KIND = {null, "movie", "tv"};
-    /** topFocus and topRects: the tabs, then the round buttons. The last tab, Continue Watching, only shows in Prefs.TOP_BOTH. */
-    private static final int TABS = 4, TAB_CONTINUE = 3;
+    private static final String[] TAB_KIND = {null, "movie", "tv", null, null, null};
+    /** topFocus and topRects: the tabs, then the round buttons. Continue Watching shows only in Prefs.TOP_BOTH,
+     *  Coming Soon and Suggestions only with a Jellyfin sign-in (they read the Demnaechst library). */
+    private static final int TABS = 6, TAB_CONTINUE = 3, TAB_COMING = 4, TAB_SUGGEST = 5;
     private static final int Z_TOP = 4, Z_CARDS = 5, Z_WATCH = 6;
 
     private final Activity activity;
@@ -802,8 +803,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         lightButtons.clear();
         lightButtons.addAll(list);
         if (zone == Z_TOP && topIndex >= TABS + lightButtons.size()) {
-            topIndex = lightButtons.isEmpty() ? tabCount() - 1 : TABS - 1 + lightButtons.size();
-            if (topIndex < TABS && !picksOn()) zone = Z_SHELF;   // without the picks the tabs can't hold focus
+            topIndex = lightButtons.isEmpty() ? lastVisibleTab() : TABS - 1 + lightButtons.size();
+            if (topIndex < TABS && !tabsOn()) zone = Z_SHELF;   // without the picks the tabs can't hold focus
             else if (topIndex < TABS) selectTab(topIndex);
             retarget(true);
         }
@@ -814,7 +815,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     /** The tab names, made again only when the language changes (they are drawn on every frame). */
     private static String[] tabs() {
         if (tabsGeneration != Ui.generation) {
-            tabs = new String[] {Ui.tr("Explore"), Ui.tr("Movies"), Ui.tr("Shows"), Ui.tr("Continue Watching")};
+            tabs = new String[] {Ui.tr("Explore"), Ui.tr("Movies"), Ui.tr("Shows"), Ui.tr("Continue Watching"),
+                    Ui.tr("Coming Soon"), Ui.tr("Suggestions")};
             tabsGeneration = Ui.generation;
         }
         return tabs;
@@ -3002,7 +3004,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
      */
     private int topAt(float x, float y) {
         int hit = hit(topRects, x, y);
-        return hit >= TABS + lightButtons.size() || hit >= 0 && hit < TABS && !tabsOn() || hit == TAB_CONTINUE && !bothMode() ? -1 : hit;
+        return hit >= TABS + lightButtons.size() || hit >= 0 && hit < TABS && !tabVisible(hit) ? -1 : hit;
     }
 
     /**
@@ -3727,7 +3729,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             for (int i = 0; i < others.size(); i++) out.add(a11yId(GRID, i));
             return;
         }
-        for (int i = tabsOn() ? 0 : TABS; i < TABS + lightButtons.size(); i++) if (i != TAB_CONTINUE || bothMode()) out.add(a11yId(Z_TOP, i));
+        for (int i = 0; i < TABS + lightButtons.size(); i++) if (i >= TABS || tabVisible(i)) out.add(a11yId(Z_TOP, i));
         for (int i = 0; i < Math.min(Recs.MAX_CARDS, cards.size()); i++) out.add(a11yId(Z_CARDS, i));
         if (continueMode()) for (int i = 0; i < watching.size(); i++) out.add(a11yId(Z_WATCH, i));
         for (int i = shelfFirst; i < Math.min(shelf.size(), shelfFirst + shelfVisible); i++) out.add(a11yId(Z_SHELF, i));
@@ -4038,6 +4040,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         float pad = 26 * k, tabTop = L_TABBAR_TOP * k, tabBottom = (L_TABBAR_TOP + L_TABBAR_H) * k;
         float x = MARGIN * k - pad;
         for (int i = 0; i < TABS; i++) {
+            if (!tabVisible(i)) {   // hidden tabs take no room: the row closes up around them
+                topRects[i].setEmpty();
+                continue;
+            }
             float tw = Math.max(lTabOn.measureText(tabs()[i]), lTab.measureText(tabs()[i]));
             topRects[i].set(x, tabTop, x + tw + 2 * pad, tabBottom);
             snap(topRects[i]);
@@ -4087,9 +4093,18 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             heroDirty = true;
             return;
         }
-        List<Recs.Pick> list = recs.now(TAB_KIND[tab]);
+        List<Recs.Pick> list;
+        if (tab == TAB_COMING || tab == TAB_SUGGEST) {
+            // The Jellyfin tabs load in the background: keep what the cards showed until the load lands.
+            list = tab == TAB_COMING ? Jellyfin.comingSoon() : Jellyfin.suggestions();
+            Jellyfin.maybeRefresh(getContext(), tabLoaded);
+            if (list == null) return;
+        } else {
+            list = recs.now(TAB_KIND[tab]);
+        }
+        if (list.size() > cardSlots) list = new ArrayList<>(list.subList(0, cardSlots));   // the tabs show Prefs.cards() cards, like Recs
         if (!samePicks(list, cards)) {
-            cards = list;
+            cards = new ArrayList<>(list);
             cardIndex = Math.min(cardIndex, Math.max(0, list.size() - 1));
             if (zone == Z_CARDS && list.isEmpty()) zone = Z_SHELF;
             retarget(false);   // the wide card and the scroll follow the clamped index, whatever has the focus
@@ -4097,9 +4112,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         // This tab's cards, then the first three of the others (what shows at first): switching tabs is quick, and
         // the images stay under Recs's cap in memory.
         for (Recs.Pick p : list) recs.backdrop(p);
-        for (int t = 0; t < TAB_KIND.length; t++) {
+        for (int t = 0; t < TABS; t++) {
             if (t == tab) continue;
-            List<Recs.Pick> other = recs.now(TAB_KIND[t]);
+            List<Recs.Pick> other;
+            if (t == TAB_COMING) other = Jellyfin.comingSoon();
+            else if (t == TAB_SUGGEST) other = Jellyfin.suggestions();
+            else other = recs.now(TAB_KIND[t]);
             for (int i = 0; i < Math.min(3, other.size()); i++) recs.backdrop(other.get(i));
         }
         // Picks bring their own background; without them (no TMDB key), your photo if there is one.
@@ -4114,6 +4132,11 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     /** Your photo's background is ready (or new photos came in): draw it. */
     private final Runnable ownReady = () -> {
         if (running) updatePicks();
+    };
+
+    /** The Jellyfin tabs' background load landed (or their lists were refreshed): read them again. */
+    private final Runnable tabLoaded = () -> {
+        if (running) updateCards();
     };
 
     // MARK: - Continue watching (Settings > Top of the screen)
@@ -4132,8 +4155,27 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         return picksOn() && (topMode.equals(Prefs.TOP_PICKS) || topMode.equals(Prefs.TOP_BOTH));
     }
 
+    /** Which tabs exist right now: Continue Watching needs both mode, Coming Soon and Suggestions a Jellyfin sign-in. */
+    private boolean tabVisible(int t) {
+        if (t < 3) return tabsOn();
+        if (t == TAB_CONTINUE) return bothMode();
+        return jellyTabsOn();
+    }
+
+    private int lastVisibleTab() {
+        for (int t = TABS - 1; t >= 0; t--) if (tabVisible(t)) return t;
+        return -1;
+    }
+
     private int tabCount() {
-        return bothMode() ? TABS : TABS - 1;
+        int n = 0;
+        for (int t = 0; t < TABS; t++) if (tabVisible(t)) n++;
+        return n;
+    }
+
+    /** Coming Soon and Suggestions: there once a Jellyfin server is signed in (they read its Demnaechst library). */
+    private boolean jellyTabsOn() {
+        return tabsOn() && Jellyfin.on(getContext());
     }
 
     /** The clock, the date and the weather: nothing at the top, or picks without a TMDB key. */
@@ -4169,7 +4211,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         watchTitles = null;
         watchIndex = Math.min(watchIndex, Math.max(0, list.size() - 1));
         boolean lost = zone == Z_WATCH && list.isEmpty() || !picksMode() && zone == Z_CARDS
-                || zone == Z_TOP && (!tabsOn() && topIndex < TABS || topIndex == TAB_CONTINUE && !bothMode());
+                || zone == Z_TOP && (!tabsOn() && topIndex < TABS || topIndex < TABS && !tabVisible(topIndex));
         if (modeChanged || lost) zone = Z_SHELF;
         if (modeChanged) {
             updateCards();
@@ -4696,7 +4738,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         // Text tabs (the selected one in bold, in the main text color); with focus on the tabs, the selected one gets
         // the white pill with a shadow and grows a little (the tvOS focus).
         float focus = Ui.clamp(topFocus[tab].value);
-        for (int i = 0; i < tabCount(); i++) {
+        for (int i = 0; i < TABS; i++) {
+            if (!tabVisible(i)) continue;
             RectF r = topRects[i];
             if (i == tab && focus > 0.01f) {
                 float s = 1 + 0.05f * focus;
@@ -5003,9 +5046,13 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                     break;
                 }
                 if (dx != 0) {
-                    int next = Math.max(tabsOn() ? 0 : TABS, Math.min(TABS - 1 + lightButtons.size(), topIndex + dx));
-                    // Without the Continue Watching tab, its place is stepped over.
-                    if (next == TAB_CONTINUE && !bothMode()) next = dx < 0 ? TAB_CONTINUE - 1 : lightButtons.isEmpty() ? topIndex : TABS;
+                    int lo = tabsOn() ? 0 : TABS, hi = TABS - 1 + lightButtons.size();
+                    int next = Math.max(lo, Math.min(hi, topIndex + dx));
+                    // Hidden tabs (Continue Watching without both mode, Coming Soon / Suggestions without Jellyfin) are stepped over.
+                    while (next < TABS && !tabVisible(next)) {
+                        next += dx < 0 ? -1 : 1;
+                        if (next < lo || next > hi) return true;   // nothing in that direction
+                    }
                     if (next == topIndex) return true;
                     topIndex = next;
                     if (topIndex < TABS) selectTab(topIndex);   // like Apple TV tabs: focusing a tab selects it

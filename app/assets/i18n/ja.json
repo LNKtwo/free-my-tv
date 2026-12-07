@@ -483,5 +483,7 @@
  "{time} left": "残り{time}",
  "{url}, code {code}": "{url}、コード {code}",
  "{version} is out: build it again": "{version} が出ました：もう一度ビルドしてください",
- "← → to move · OK to drop · Back to cancel": "← → 移動 · OK 配置 · 戻る キャンセル"
+ "← → to move · OK to drop · Back to cancel": "← → 移動 · OK 配置 · 戻る キャンセル",
+ "Coming Soon": "近日公開",
+ "Suggestions": "おすすめ"
 }

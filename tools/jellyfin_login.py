@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Signs in to your Jellyfin server and sends the token to Free My TV on the TV, for its picks.
+"""Signs in to your Jellyfin server and sends the token (and the user's id) to Free My TV on the TV, for its picks.
 
     python3 tools/jellyfin_login.py http://server:8096 192.168.1.50     (server: default jellyfin_url from config.properties;
                                                                          TV: default the one adb is connected to)
@@ -46,7 +46,9 @@ def main():
     )
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
-            token = json.load(response)["AccessToken"]
+            answer = json.load(response)
+            token = answer["AccessToken"]
+            user_id = answer.get("User", {}).get("Id", "")
     except urllib.error.HTTPError as e:
         sys.exit("Jellyfin said no (HTTP %d): check the user and the password." % e.code)
     except (urllib.error.URLError, OSError) as e:
@@ -63,6 +65,11 @@ def main():
     sent = subprocess.run(send + ([tv] if tv else []) + ["jellyfin_token"], input=token + "\n", text=True)
     if sent.returncode != 0:
         sys.exit("The token didn't reach the TV: fix what send_key.py said, then sign in again.")
+    if user_id:
+        # The Coming Soon and Suggestions tabs name the user's libraries; without the id they stay empty.
+        sent_id = subprocess.run(send + ([tv] if tv else []) + ["jellyfin_user_id"], input=user_id + "\n", text=True)
+        if sent_id.returncode != 0:
+            print("Note: the user id didn't reach the TV, so those two tabs stay empty until the next sign-in.")
     print("Signed in as %s. If jellyfin_url is new or changed, run ./build.sh and install the new FreeMyTV.apk." % user)
 
 

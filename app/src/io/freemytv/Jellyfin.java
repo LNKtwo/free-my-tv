@@ -1,6 +1,8 @@
 package io.freemytv;
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 
 import org.json.JSONArray;
@@ -14,8 +16,9 @@ import java.util.List;
 /**
  * Picks from your own Jellyfin server (config.properties "jellyfin_url"; Home Settings > Jellyfin signs in from a phone,
  * or tools/jellyfin_login.py from a computer, and the token goes to the TV's Secrets, never into the APK, which any app
- * on the TV can read): what you're in the middle of, then what's new in your library. "Watch" opens the title's
- * page in the Jellyfin app. The server is on your network, so these need neither a TMDB key nor TMDB itself.
+ * on the TV can read): what you're in the middle of, then what's new in your library, the Demnaechst library (Coming
+ * Soon) and a random pick of movies and shows (Suggestions). "Watch" opens the title's page in the Jellyfin app. The
+ * server is on your network, so these need neither a TMDB key nor TMDB itself.
  */
 final class Jellyfin {
     private Jellyfin() {}
@@ -24,8 +27,17 @@ final class Jellyfin {
     private static final String SERVER = Config.JELLYFIN_URL.trim().replaceAll("/+$", "");
     /** The token is a small file read, and on() can run often: it is read again at most this often. */
     private static final long TOKEN_EVERY = 30_000L;
+    /** The Coming Soon and Suggestions lists live in a background load, refetched at most this often. */
+    private static final long LISTS_EVERY = 10 * 60_000L;
     private static volatile String token = "";
     private static volatile long tokenAt = -TOKEN_EVERY;
+    /** The signed-in user's id: /Users/{id}/Views and /Users/{id}/Items need it; older installs keep only a token. */
+    private static volatile String user = null;
+    private static volatile long userAt = -TOKEN_EVERY;
+    /** The two lists; null until the first background load lands (the cards keep what they showed before). */
+    private static volatile List<Recs.Pick> coming, suggested;
+    private static volatile boolean loading;
+    private static volatile long loadedAt;
 
     private static String token(Context c) {
         long now = SystemClock.elapsedRealtime();
@@ -46,9 +58,9 @@ final class Jellyfin {
     }
 
     /**
-     * Off the UI thread: signs in as `user` and keeps only the token (as tools/jellyfin_login.py does; the password goes
-     * to the server and nowhere else). A user's token, since an API key from the dashboard has no Continue Watching.
-     * Null when it's saved, else why not.
+     * Off the UI thread: signs in as `user` and keeps only the token and the user's id (as tools/jellyfin_login.py
+     * does; the password goes to the server and nowhere else). A user's token, since an API key from the dashboard has
+     * no Continue Watching. Null when it's saved, else why not.
      */
     static String signIn(Context c, String user, String password) {
         if (user.trim().isEmpty()) return Ui.tr("Type your Jellyfin user name.");
@@ -70,10 +82,13 @@ final class Jellyfin {
                 int code = h.getResponseCode();
                 if (code == 401) return Ui.tr("Jellyfin refused this user name or password.");
                 if (code != 200) return Ui.trf("Couldn't reach Jellyfin: {error}", "error", "HTTP " + code);
-                String token = new JSONObject(Recs.read(h.getInputStream())).optString("AccessToken");
-                if (token.isEmpty() || !Secrets.put(c, Secrets.JELLYFIN_TOKEN, token)) {
+                JSONObject answer = new JSONObject(Recs.read(h.getInputStream()));
+                String newToken = answer.optString("AccessToken");
+                if (newToken.isEmpty() || !Secrets.put(c, Secrets.JELLYFIN_TOKEN, newToken)) {
                     return Ui.trf("Couldn't reach Jellyfin: {error}", "error", "no token");
                 }
+                String id = answer.optJSONObject("User") == null ? "" : answer.optJSONObject("User").optString("Id");
+                if (!id.isEmpty()) Secrets.put(c, Secrets.JELLYFIN_USER_ID, id);   // older installs have no file for it
             } finally {
                 h.disconnect();
             }
@@ -81,16 +96,35 @@ final class Jellyfin {
             return Ui.trf("Couldn't reach Jellyfin: {error}", "error", e.getClass().getSimpleName());   // never the password
         }
         tokenAt = -TOKEN_EVERY;   // read it again now
+        user = null; userAt = -TOKEN_EVERY;
         return null;
     }
 
     static void signOut(Context c) {
         Secrets.remove(c, Secrets.JELLYFIN_TOKEN);
+        Secrets.remove(c, Secrets.JELLYFIN_USER_ID);
         tokenAt = -TOKEN_EVERY;
+        user = null; userAt = -TOKEN_EVERY;
     }
 
     static boolean on(Context c) {
         return !SERVER.isEmpty() && !token(c).isEmpty();
+    }
+
+    /** The signed-in user's id, from the sign-in or once from the server (/Users/Me, which older installs need). */
+    private static String userId(Context c) {
+        long now = SystemClock.elapsedRealtime();
+        if (user != null && now - userAt < TOKEN_EVERY) return user;
+        String id = Secrets.get(c, Secrets.JELLYFIN_USER_ID);
+        if (id.isEmpty()) {
+            try {
+                id = new JSONObject(get("/Users/Me", token(c))).optString("Id");
+            } catch (IOException | org.json.JSONException | RuntimeException e) {
+                id = "";   // no way to name the user's libraries then: Coming Soon and Suggestions stay empty
+            }
+        }
+        user = id; userAt = now;
+        return id;
     }
 
     /** Up to 4 unfinished titles, then the newest movies and shows, 12 in all; only those with a wide photo. */
@@ -104,6 +138,104 @@ final class Jellyfin {
         JSONArray latest = new JSONArray(get("/Items/Latest?limit=16&includeItemTypes=Movie,Episode" + fields, token));
         for (int i = 0; i < latest.length() && out.size() < 12; i++) add(out, latest.getJSONObject(i), false);
         return out;
+    }
+
+    /** The Demnaechst library's items (the Coming Soon tab), null until the first load has landed. */
+    static List<Recs.Pick> comingSoon() {
+        return coming;
+    }
+
+    /** A random mix of the library's movies and shows (the Suggestions tab), null until the first load has landed. */
+    static List<Recs.Pick> suggestions() {
+        return suggested;
+    }
+
+    /**
+     * Loads both lists in the background when they are old (or missing); `done` runs on the main thread afterwards.
+     * Errors leave empty lists and log only the reason, never an address or a token.
+     */
+    static void maybeRefresh(Context c, Runnable done) {
+        long now = SystemClock.elapsedRealtime();
+        if (loading || coming != null && suggested != null && now - loadedAt < LISTS_EVERY) return;
+        loading = true;
+        new Thread(() -> {
+            List<Recs.Pick> a = new ArrayList<>(), b = new ArrayList<>();
+            try {
+                String uid = userId(c);
+                if (!uid.isEmpty()) {
+                    fetchComingSoon(c, uid, a);
+                    fetchSuggestions(c, uid, b);
+                }
+            } catch (IOException | org.json.JSONException | RuntimeException e) {
+                AppLog.w("Jellyfin tabs: " + e.getClass().getSimpleName());
+            }
+            coming = a;
+            suggested = b;
+            loading = false;
+            loadedAt = SystemClock.elapsedRealtime();
+            new Handler(Looper.getMainLooper()).post(done);
+        }, "jellyfin-tabs").start();
+    }
+
+    /** The library whose name holds "Demnaechst" or "Demnächst", then its movies and shows in name order. */
+    private static void fetchComingSoon(Context c, String uid, List<Recs.Pick> out) throws IOException, org.json.JSONException {
+        String token = token(c);
+        JSONArray views = new JSONObject(get("/Users/" + uid + "/Views", token)).getJSONArray("Items");
+        String library = null;
+        for (int i = 0; i < views.length() && library == null; i++) {
+            JSONObject v = views.getJSONObject(i);
+            String name = v.optString("Name").toLowerCase(java.util.Locale.ROOT);
+            if (name.contains("demnaechst") || name.contains("demn\u00e4chst") || name.contains("coming soon")) library = v.optString("Id");
+        }
+        if (library == null || library.isEmpty()) return;
+        String fields = "&fields=Genres&enableUserData=false&imageTypeLimit=1";
+        JSONArray items = new JSONObject(get("/Users/" + uid + "/Items?ParentId=" + library
+                + "&limit=12&includeItemTypes=Movie,Series&sortBy=SortName" + fields, token)).getJSONArray("Items");
+        for (int i = 0; i < items.length() && out.size() < 12; i++) {
+            addPick(out, items.getJSONObject(i), Ui.tr("Coming Soon"));
+        }
+    }
+
+    /** Seerr-style suggestions first (they answer slowly or not at all on some servers), then a random mix. */
+    private static void fetchSuggestions(Context c, String uid, List<Recs.Pick> out) throws IOException, org.json.JSONException {
+        String token = token(c);
+        String fields = "&fields=Genres&enableUserData=false&imageTypeLimit=1";
+        String body;
+        try {
+            body = get("/Users/" + uid + "/Suggestions?types=Movie,Series&take=12" + fields, token);
+            new JSONObject(body);   // some servers answer nonsense: the random mix below steps in then
+        } catch (IOException e) {
+            // Random over every library: the same idea as the tab name, without the suggestions engine.
+            body = get("/Users/" + uid + "/Items?sortBy=Random&limit=12&includeItemTypes=Movie,Series&recursive=true" + fields, token);
+        }
+        JSONArray items = new JSONObject(body).getJSONArray("Items");
+        for (int i = 0; i < items.length() && out.size() < 12; i++) {
+            addPick(out, items.getJSONObject(i), Ui.tr("Suggestions"));
+        }
+    }
+
+    /** A Coming Soon / Suggestions card: movies and shows with a wide photo; episodes are not listed here. */
+    private static void addPick(List<Recs.Pick> out, JSONObject o, String label) {
+        String type = o.optString("Type");
+        if (!type.equals("Movie") && !type.equals("Series")) return;
+        String tag = first(o.optJSONArray("BackdropImageTags"));
+        if (tag == null || o.optString("Id").isEmpty()) return;
+        Recs.Pick p = new Recs.Pick();
+        p.item = o.optString("Id");
+        p.kind = type.equals("Movie") ? "movie" : "tv";
+        p.title = o.optString("Name");
+        p.backdrop = SERVER + "/Items/" + p.item + "/Images/Backdrop/0?maxWidth=1920&quality=90&tag=" + tag;
+        List<String> parts = new ArrayList<>();
+        parts.add(label);
+        JSONArray genres = o.optJSONArray("Genres");
+        if (genres != null && genres.length() > 0) parts.add(genres.optString(0));
+        if (o.has("ProductionYear") && o.optInt("ProductionYear") > 0) parts.add("" + o.optInt("ProductionYear"));
+        parts.add("Jellyfin");
+        p.meta = String.join(" · ", parts);
+        p.app = "jellyfin";
+        p.pkg = PKG;
+        p.detailed = true;
+        if (!p.title.isEmpty()) out.add(p);
     }
 
     private static void add(List<Recs.Pick> out, JSONObject o, boolean resume) {
