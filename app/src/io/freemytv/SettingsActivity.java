@@ -1152,11 +1152,11 @@ public class SettingsActivity extends Activity {
 
         /** The two Backup rows, just before the keys: OK writes or reads freemytv-settings.json. */
         private int exportRow() {
-            return updatesRow() - 4;
+            return updatesRow() - (Jellyfin.configured() ? 5 : 4);
         }
 
         private int importRow() {
-            return updatesRow() - 3;
+            return updatesRow() - (Jellyfin.configured() ? 4 : 3);
         }
 
         private int watchmodeRow() {
@@ -1284,9 +1284,9 @@ public class SettingsActivity extends Activity {
             v[full(smallClockRow())] = onOff(Prefs.cornerClock());
             v[full(exportRow())] = "›";
             v[full(importRow())] = "›";
-            v[keyRow()] = keyValue(Recs.key());
-            v[watchmodeRow()] = keyValue(Recs.watchmodeKey());
-            if (Jellyfin.configured()) v[jellyfinRow()] = Jellyfin.signedIn(getContext()) ? Ui.tr("Signed in") : Ui.tr("Not set");
+            v[v.length - (Jellyfin.configured() ? 4 : 3)] = keyValue(Recs.key());
+            v[v.length - (Jellyfin.configured() ? 3 : 2)] = keyValue(Recs.watchmodeKey());
+            if (Jellyfin.configured()) v[v.length - 2] = Jellyfin.signedIn(getContext()) ? Ui.tr("Signed in") : Ui.tr("Not set");
             v[v.length - 1] = updatesValue();
             return shown(v);
         }
