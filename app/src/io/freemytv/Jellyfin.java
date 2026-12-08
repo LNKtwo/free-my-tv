@@ -141,6 +141,15 @@ final class Jellyfin {
     }
 
     /** The Demnaechst library's items (the Coming Soon tab), null until the first load has landed. */
+    /** String.join is Android 8+: same thing by hand (a middot between the parts). */
+private static String joinDot(java.util.List<String> parts) {
+    StringBuilder out = new StringBuilder();
+    for (String part : parts) {
+        if (out.length() > 0) out.append(" · ");
+        out.append(part);
+    }
+    return out.toString();
+}
     static List<Recs.Pick> comingSoon() {
         return coming;
     }
@@ -231,7 +240,7 @@ final class Jellyfin {
         if (genres != null && genres.length() > 0) parts.add(genres.optString(0));
         if (o.has("ProductionYear") && o.optInt("ProductionYear") > 0) parts.add("" + o.optInt("ProductionYear"));
         parts.add("Jellyfin");
-        p.meta = String.join(" · ", parts);
+        p.meta = joinDot(parts);
         p.app = "jellyfin";
         p.pkg = PKG;
         p.detailed = true;

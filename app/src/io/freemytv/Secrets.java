@@ -36,6 +36,15 @@ public class Secrets extends ContentProvider {
         return new File(new File(c.getFilesDir(), "secrets"), name);
     }
 
+    /** A whole small file (java.nio.file is Android 8+). */
+    private static String read(File f) throws IOException {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            int at = 0;
+            for (int n; at < b.length && (n = in.read(b, at, b.length - at)) > 0; ) at += n;
+            return new String(b, 0, at, StandardCharsets.UTF_8);
+        }
+    }
     /** The key sent for `name`, or "" (none yet). A small file read: callers keep it rather than ask every frame. */
     static String get(Context c, String name) {
         try {

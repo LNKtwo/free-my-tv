@@ -135,6 +135,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private static final String[] TAB_KIND = {null, "movie", "tv", null, null, null};
     /** topFocus and topRects: the tabs, then the round buttons. Continue Watching shows only in Prefs.TOP_BOTH,
      *  Coming Soon and Suggestions only with a Jellyfin sign-in (they read the Demnaechst library). */
+    /** Before Android 8 no app lists what you are watching: those tabs hold Jellyfin own lists instead. */
+    private static final boolean OWN_CONTINUE = Build.VERSION.SDK_INT < 26;
     private static final int TABS = 6, TAB_CONTINUE = 3, TAB_COMING = 4, TAB_SUGGEST = 5;
     private static final int Z_TOP = 4, Z_CARDS = 5, Z_WATCH = 6;
 
