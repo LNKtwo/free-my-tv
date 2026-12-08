@@ -4576,6 +4576,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             if (t == TAB_COMING) other = Jellyfin.comingSoon();
             else if (t == TAB_SUGGEST) other = Jellyfin.suggestions();
             else other = recs.now(TAB_KIND[t]);
+            if (other == null) continue;   // the Jellyfin tabs load in the background: nothing to warm yet
             for (int i = 0; i < Math.min(3, other.size()); i++) recs.backdrop(other.get(i));
         }
         // Picks bring their own background; without them (no TMDB key), your photo if there is one.
